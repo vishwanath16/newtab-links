@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 
-let state = { enabled: true, mode: "all", allowed: [], blocked: [] };
+let state = { enabled: true, allowed: [] };
 let host = null; // current site, or null if unavailable
 
 const norm = (h) => String(h || "").toLowerCase().replace(/^www\./, "");
@@ -12,66 +12,48 @@ function save(patch) {
   render();
 }
 
-function siteActive() {
-  if (!host) return false;
-  return state.mode === "selected" ? matches(host, state.allowed) : !matches(host, state.blocked);
-}
-
 function setSite(on) {
   if (!host) return;
-  const key = state.mode === "selected" ? "allowed" : "blocked";
-  // "allowed": on = add, off = remove.  "blocked": on = remove, off = add.
-  const wantInList = key === "allowed" ? on : !on;
-  const without = state[key].filter((s) => !(host === s || host.endsWith("." + s)));
-  save({ [key]: wantInList ? [...without, host].sort() : without });
+  const without = state.allowed.filter((s) => !(host === s || host.endsWith("." + s)));
+  save({ allowed: on ? [...without, host].sort() : without });
 }
 
 function render() {
   $("master").checked = state.enabled;
   $("body").classList.toggle("off", !state.enabled);
 
-  $("mode-all").classList.toggle("active", state.mode === "all");
-  $("mode-selected").classList.toggle("active", state.mode === "selected");
-
   if (host) {
+    const on = matches(host, state.allowed);
     $("host").textContent = host;
     $("site-switch").style.display = "";
-    $("site").checked = siteActive();
-    $("site-hint").textContent = state.mode === "selected"
-      ? "Links open in a new tab only on sites you enable."
-      : "Turn off to stop it on this site.";
+    $("site").checked = on;
+    $("site-hint").textContent = on
+      ? "Links on this site open in a new tab."
+      : "Off here. Turn on to open links in a new tab.";
   } else {
     $("host").textContent = "Not available on this page";
     $("site-switch").style.display = "none";
     $("site-hint").textContent = "Reload the page if it's a normal website.";
   }
 
-  const selected = state.mode === "selected";
-  const list = selected ? state.allowed : state.blocked;
-  $("list-label").textContent = selected ? "Enabled sites" : "Excluded sites";
-  $("empty").textContent = list.length ? "" : (selected ? "None yet. Enable a site above." : "None. It works on every site.");
+  $("empty").textContent = state.allowed.length ? "" : "None yet. It's off on every site.";
 
   const ul = $("list");
   ul.textContent = "";
-  for (const s of list) {
+  for (const s of state.allowed) {
     const li = document.createElement("li");
     const name = document.createElement("span");
     name.textContent = s;
     const rm = document.createElement("button");
     rm.textContent = "×";
     rm.title = "Remove " + s;
-    rm.addEventListener("click", () => {
-      const key = selected ? "allowed" : "blocked";
-      save({ [key]: state[key].filter((x) => x !== s) });
-    });
+    rm.addEventListener("click", () => save({ allowed: state.allowed.filter((x) => x !== s) }));
     li.append(name, rm);
     ul.append(li);
   }
 }
 
 $("master").addEventListener("change", (e) => save({ enabled: e.target.checked }));
-$("mode-all").addEventListener("click", () => save({ mode: "all" }));
-$("mode-selected").addEventListener("click", () => save({ mode: "selected" }));
 $("site").addEventListener("change", (e) => setSite(e.target.checked));
 
 // Load settings, then ask the active tab's content script which site it is on

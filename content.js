@@ -1,4 +1,5 @@
-let state = { enabled: true, mode: "all", allowed: [], blocked: [] };
+// Off by default: links only open in a new tab on sites the user has enabled.
+let state = { enabled: true, allowed: [] };
 
 chrome.storage.sync.get(state, (v) => { state = v; });
 chrome.storage.onChanged.addListener((changes) => {
@@ -25,11 +26,7 @@ function topHost() {
 }
 
 function isActive() {
-  if (!state.enabled) return false;
-  const host = topHost();
-  return state.mode === "selected"
-    ? matches(host, state.allowed)
-    : !matches(host, state.blocked);
+  return state.enabled && matches(topHost(), state.allowed);
 }
 
 // Popup asks the top frame which site it is on
